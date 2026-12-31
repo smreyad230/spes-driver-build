@@ -33,7 +33,7 @@ jobs:
           make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
           make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 modules_prepare
 
-     - name: Build .ko Driver
+      - name: Build .ko Driver
         run: |
           MAKEFILE_DIR=$(dirname $(find driver_src -name "Makefile" | head -n 1))
           echo "Found Makefile in: $MAKEFILE_DIR"
