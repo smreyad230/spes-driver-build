@@ -1,0 +1,86 @@
+name: Build spes Kernel (Exported Symbols + AnyKernel3)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout your repo
+        uses: actions/checkout@v4
+
+      - name: Install build tools & Clang 18
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev git make python3 zip unzip cpio
+          sudo ln -sf /usr/bin/clang-18 /usr/bin/clang
+          sudo ln -sf /usr/bin/ld.lld-18 /usr/bin/ld.lld
+          sudo ln -sf /usr/bin/llvm-nm-18 /usr/bin/llvm-nm
+          sudo ln -sf /usr/bin/llvm-ar-18 /usr/bin/llvm-ar
+          sudo ln -sf /usr/bin/llvm-objdump-18 /usr/bin/llvm-objdump
+          sudo ln -sf /usr/bin/llvm-objcopy-18 /usr/bin/llvm-objcopy
+          sudo ln -sf /usr/bin/llvm-strip-18 /usr/bin/llvm-strip
+
+      - name: Clone NablaSphere spes-kernel source
+        run: |
+          git clone --depth=1 -b v4.19.325-cip137-r5 https://github.com/NablaSphere/spes-kernel.git kernel_src
+
+      - name: Export missing symbols for nb9/qx drivers
+        run: |
+          python3 - << 'EOF'
+          import os
+
+          patches = [
+              ("kernel_src/kernel/kallsyms.c", "EXPORT_SYMBOL(kallsyms_lookup_name);"),
+              ("kernel_src/kernel/kallsyms.c", "EXPORT_SYMBOL(kallsyms_lookup_size_offset);"),
+              ("kernel_src/kernel/fork.c", "EXPORT_SYMBOL(tasklist_lock);"),
+              ("kernel_src/mm/init-mm.c", "EXPORT_SYMBOL(init_mm);"),
+              ("kernel_src/arch/arm64/kernel/sys.c", "EXPORT_SYMBOL(sys_call_table);"),
+              ("kernel_src/kernel/printk/printk.c", "EXPORT_SYMBOL(do_syslog);"),
+              ("kernel_src/kernel/printk/printk.c", "EXPORT_SYMBOL(dmesg_restrict);"),
+              ("kernel_src/kernel/panic.c", "EXPORT_SYMBOL(tainted_mask);"),
+              ("kernel_src/kernel/module.c", "EXPORT_SYMBOL(last_unloaded_module);"),
+              ("kernel_src/kernel/module.c", "EXPORT_SYMBOL(modules);"),
+              ("kernel_src/lib/vsprintf.c", "EXPORT_SYMBOL(kptr_restrict);"),
+          ]
+
+          for path, line in patches:
+              if not os.path.exists(path):
+                  print(f"Skipping missing file: {path}")
+                  continue
+              with open(path, "r") as f:
+                  content = f.read()
+              sym = line.split("(")[1].split(")")[0]
+              if f"EXPORT_SYMBOL({sym})" not in content and f"EXPORT_SYMBOL_GPL({sym})" not in content:
+                  with open(path, "a") as f:
+                      f.write(f"\n{line}\n")
+                  print(f"Added {line} to {path}")
+              else:
+                  print(f"Already exported {sym} in {path}")
+          EOF
+
+      - name: Build Kernel Image (Image.gz-dtb)
+        run: |
+          cp kernel.config kernel_src/.config
+          cd kernel_src
+          make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
+          make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- -j$(nproc)
+
+      - name: Package with AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
+          cd anykernel
+          rm -rf .git README.md LICENSE modules patch ramdisk
+          cp ../kernel_src/out/arch/arm64/boot/Image.gz-dtb .
+          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel.sh
+          sed -i 's/device.name1=.*/device.name1=spes/g' anykernel.sh
+          sed -i 's/device.name2=.*/device.name2=spesn/g' anykernel.sh
+          zip -r9 ../spes-kernel-exported.zip *
+
+      - name: Upload Flashable Kernel Zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: spes-kernel-exported
+          path: spes-kernel-exported.zip
