@@ -31,7 +31,6 @@ jobs:
         run: |
           cd kernel_src
           curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" | bash -s v0.9.5
-          # Note: v0.9.5 is the last official version with full 4.19 Non-GKI kernel support
 
       - name: Export missing symbols for nb9/qx drivers
         run: |
@@ -67,7 +66,7 @@ jobs:
                   print(f"Already exported {sym} in {path}")
           EOF
 
-      - name: Build Kernel Image (Image.gz-dtb)
+      - name: Build Kernel Image
         run: |
           mkdir -p kernel_src/out
           cp kernel.config kernel_src/out/.config
@@ -81,7 +80,23 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
           cd anykernel
           rm -rf .git README.md LICENSE modules patch ramdisk
-          cp ../kernel_src/out/arch/arm64/boot/Image.gz-dtb .
+          BOOT_DIR="../kernel_src/out/arch/arm64/boot"
+          ls -la "$BOOT_DIR"
+          if [ -f "$BOOT_DIR/Image.gz-dtb" ]; then
+            cp "$BOOT_DIR/Image.gz-dtb" .
+          elif [ -f "$BOOT_DIR/Image.gz" ]; then
+            cp "$BOOT_DIR/Image.gz" .
+          elif [ -f "$BOOT_DIR/Image" ]; then
+            cp "$BOOT_DIR/Image" .
+          else
+            echo "ERROR: No kernel Image found in $BOOT_DIR"
+            exit 1
+          fi
+          if [ -f "$BOOT_DIR/dtb.img" ]; then
+            cp "$BOOT_DIR/dtb.img" dtb
+          elif [ -f "$BOOT_DIR/dtb" ]; then
+            cp "$BOOT_DIR/dtb" .
+          fi
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel.sh
           sed -i 's/device.name1=.*/device.name1=spes/g' anykernel.sh
           sed -i 's/device.name2=.*/device.name2=spesn/g' anykernel.sh
