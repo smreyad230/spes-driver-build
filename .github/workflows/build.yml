@@ -33,9 +33,11 @@ jobs:
           make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
           make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 modules_prepare
 
-      - name: Build .ko Driver
+     - name: Build .ko Driver
         run: |
-          cd driver_src/testKo
+          MAKEFILE_DIR=$(dirname $(find driver_src -name "Makefile" | head -n 1))
+          echo "Found Makefile in: $MAKEFILE_DIR"
+          cd "$MAKEFILE_DIR"
           make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 KDIR=${{ github.workspace }}/kernel_src
 
       - name: Upload built .ko file
