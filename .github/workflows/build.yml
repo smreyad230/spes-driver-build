@@ -22,9 +22,9 @@ jobs:
         run: |
           git clone --depth=1 -b v4.19.325-cip137-r5 https://github.com/NablaSphere/spes-kernel.git kernel_src
 
-      - name: Clone driver source (rwProcMem33)
+      - name: Clone nb9-hook (RT/QX) driver source
         run: |
-          git clone --depth=1 https://github.com/abcz316/rwProcMem33.git driver_src
+          git clone --depth=1 https://github.com/mahadihasan9/nb9-hook.git driver_src
 
       - name: Prepare Kernel for Module Build
         run: |
@@ -33,16 +33,10 @@ jobs:
           make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
           make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 modules_prepare
 
-      - name: Patch rwProcMem33 for Kernel 4.19
-        run: |
-          cd driver_src/rwProcMem33Module/rwProcMem_module
-          sed -i 's/return pte_mkwrite(pte, &vma);/return pte_mkwrite(pte);/g' linux_kernel_api.h
-          sed -i 's/pgd_offset_pgd/pgd_offset_k/g' phy_mem_auto_offset.h
-
       - name: Build .ko Driver
         run: |
           cd "${{ github.workspace }}/kernel_src"
-          make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 M="${{ github.workspace }}/driver_src/rwProcMem33Module/rwProcMem_module" modules
+          make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 KCFLAGS="-Wno-error" M="${{ github.workspace }}/driver_src" modules
 
       - name: Upload built .ko file
         uses: actions/upload-artifact@v4
