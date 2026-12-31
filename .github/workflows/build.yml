@@ -35,10 +35,13 @@ jobs:
 
       - name: Build .ko Driver
         run: |
-          MAKEFILE_DIR=$(dirname $(find driver_src -name "Makefile" | head -n 1))
+          MAKEFILE_DIR=$(dirname $(find driver_src -name "Makefile" | grep -i "rwProcMem" | head -n 1))
+          if [ -z "$MAKEFILE_DIR" ]; then
+            MAKEFILE_DIR=$(dirname $(find driver_src -name "Makefile" | head -n 1))
+          fi
           echo "Found Makefile in: $MAKEFILE_DIR"
-          cd "$MAKEFILE_DIR"
-          make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 KDIR=${{ github.workspace }}/kernel_src
+          cd "${{ github.workspace }}/kernel_src"
+          make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 M="${{ github.workspace }}/$MAKEFILE_DIR" modules
 
       - name: Upload built .ko file
         uses: actions/upload-artifact@v4
