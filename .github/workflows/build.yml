@@ -12,11 +12,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install build tools & Clang 18
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-18 lld-18 llvm-18 gcc-aarch64-linux-gnu bc bison flex libssl-dev libelf-dev git make python3
-          sudo ln -sf /usr/bin/clang-18 /usr/bin/clang
-          sudo ln -sf /usr/bin/ld.lld-18 /usr/bin/ld.lld
+     run: |
+       sudo apt-get update
+       sudo apt-get install -y clang-18 lld-18 llvm-18 gcc-aarch64-linux-gnu bc bison flex libssl-dev libelf-dev git make python3
+       sudo ln -sf /usr/bin/clang-18 /usr/bin/clang
+       sudo ln -sf /usr/bin/ld.lld-18 /usr/bin/ld.lld
+       sudo ln -sf /usr/bin/llvm-nm-18 /usr/bin/llvm-nm
+       sudo ln -sf /usr/bin/llvm-ar-18 /usr/bin/llvm-ar
+       sudo ln -sf /usr/bin/llvm-objdump-18 /usr/bin/llvm-objdump
 
       - name: Clone NablaSphere spes-kernel source
         run: |
