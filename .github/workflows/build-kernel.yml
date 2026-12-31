@@ -1,4 +1,4 @@
-name: Build spes Kernel (Exported Symbols + AnyKernel3)
+name: Build spes Kernel (KSU + Exported Symbols + AnyKernel3)
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ jobs:
       - name: Install build tools & Clang 18
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-18 lld-18 llvm-18 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev git make python3 zip unzip cpio
+          sudo apt-get install -y clang-18 lld-18 llvm-18 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev git make python3 zip unzip cpio curl
           sudo ln -sf /usr/bin/clang-18 /usr/bin/clang
           sudo ln -sf /usr/bin/ld.lld-18 /usr/bin/ld.lld
           sudo ln -sf /usr/bin/llvm-nm-18 /usr/bin/llvm-nm
@@ -26,6 +26,12 @@ jobs:
       - name: Clone NablaSphere spes-kernel source
         run: |
           git clone --depth=1 -b v4.19.325-cip137-r5 https://github.com/NablaSphere/spes-kernel.git kernel_src
+
+      - name: Integrate KernelSU
+        run: |
+          cd kernel_src
+          curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" | bash -s v0.9.5
+          # Note: v0.9.5 is the last official version with full 4.19 Non-GKI kernel support
 
       - name: Export missing symbols for nb9/qx drivers
         run: |
@@ -63,7 +69,9 @@ jobs:
 
       - name: Build Kernel Image (Image.gz-dtb)
         run: |
-          cp kernel.config kernel_src/.config
+          mkdir -p kernel_src/out
+          cp kernel.config kernel_src/out/.config
+          echo "CONFIG_KSU=y" >> kernel_src/out/.config
           cd kernel_src
           make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
           make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- -j$(nproc)
@@ -77,10 +85,10 @@ jobs:
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel.sh
           sed -i 's/device.name1=.*/device.name1=spes/g' anykernel.sh
           sed -i 's/device.name2=.*/device.name2=spesn/g' anykernel.sh
-          zip -r9 ../spes-kernel-exported.zip *
+          zip -r9 ../spes-kernel-ksu-exported.zip *
 
       - name: Upload Flashable Kernel Zip
         uses: actions/upload-artifact@v4
         with:
-          name: spes-kernel-exported
-          path: spes-kernel-exported.zip
+          name: spes-kernel-ksu-exported
+          path: spes-kernel-ksu-exported.zip
