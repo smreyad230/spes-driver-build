@@ -1,0 +1,45 @@
+name: Build spes Kernel Driver (.ko)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout your repo
+        uses: actions/checkout@v4
+
+      - name: Install build tools & Clang 18
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 gcc-aarch64-linux-gnu bc bison flex libssl-dev libelf-dev git make python3
+          sudo ln -sf /usr/bin/clang-18 /usr/bin/clang
+          sudo ln -sf /usr/bin/ld.lld-18 /usr/bin/ld.lld
+
+      - name: Clone NablaSphere spes-kernel source
+        run: |
+          git clone --depth=1 -b v4.19.325-cip137-r5 https://github.com/NablaSphere/spes-kernel.git kernel_src
+
+      - name: Clone driver source (rwProcMem33)
+        run: |
+          git clone --depth=1 https://github.com/abcz316/rwProcMem33.git driver_src
+
+      - name: Prepare Kernel for Module Build
+        run: |
+          cp kernel.config kernel_src/.config
+          cd kernel_src
+          make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 olddefconfig
+          make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 modules_prepare
+
+      - name: Build .ko Driver
+        run: |
+          cd driver_src/testKo
+          make ARCH=arm64 CC=clang LD=ld.lld LLVM=1 KDIR=${{ github.workspace }}/kernel_src
+
+      - name: Upload built .ko file
+        uses: actions/upload-artifact@v4
+        with:
+          name: spes-driver-ko
+          path: driver_src/**/*.ko
